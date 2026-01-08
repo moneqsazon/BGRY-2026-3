@@ -58,6 +58,10 @@ router.post('/', async (req, res) => {
       ]
     );
 
+    // NEW: Log the activity
+    const logMessage = `Resident "${full_name}" added`;
+    req.app.locals.logActivity('Resident added', logMessage, 'People', '#41644A');
+
     res.json({
       message: 'Resident added successfully',
       resident_id: result.insertId,
@@ -111,6 +115,10 @@ router.put('/:id', async (req, res) => {
       ]
     );
 
+    // NEW: Log the activity
+    const logMessage = `Resident "${full_name}" updated`;
+    req.app.locals.logActivity('Resident updated', logMessage, 'Edit', '#41644A');
+
     res.json({ message: 'Resident updated successfully' });
   } catch (err) {
     console.error(err);
@@ -123,6 +131,12 @@ router.delete('/:id', async (req, res) => {
   const { id } = req.params;
 
   try {
+    // NEW: Get the resident's name before deleting for the log message
+    const [residentData] = await pool.query('SELECT full_name FROM residents WHERE resident_id = ?', [id]);
+    if (residentData.length === 0) {
+      return res.status(404).json({ error: 'Resident not found' });
+    }
+
     const [result] = await pool.query(
       'DELETE FROM residents WHERE resident_id = ?',
       [id]
@@ -132,6 +146,10 @@ router.delete('/:id', async (req, res) => {
       return res.status(404).json({ error: 'Resident not found' });
     }
 
+    // NEW: Log the activity
+    const logMessage = `Resident "${residentData[0].full_name}" deleted`;
+    req.app.locals.logActivity('Resident deleted', logMessage, 'Delete', '#41644A');
+
     res.json({ message: 'Resident deleted successfully' });
   } catch (err) {
     console.error(err);
@@ -140,4 +158,3 @@ router.delete('/:id', async (req, res) => {
 });
 
 module.exports = router;
-

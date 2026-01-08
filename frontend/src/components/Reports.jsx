@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useContext } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import {
   Box,
   Card,
@@ -35,8 +35,13 @@ import {
   Area,
 } from 'recharts';
 import SearchIcon from '@mui/icons-material/Search';
-import { Report, ReportSharp } from '@mui/icons-material';
+import { Report, ReportSharp, Print as PrintIcon } from '@mui/icons-material';
 import axios from 'axios';
+
+// Import your logo images
+import CaloocanLogo from '../assets/CaloocanLogo.png'; // Update with your actual path
+import BagongPilipinas from '../assets/BagongPilipinas.png'; // Update with your actual path
+import Logo145 from '../assets/Logo145.png'; // Update with your actual path
 
 const COLORS = [
   '#E9762B',
@@ -95,6 +100,183 @@ const Reports = ({ getToken }) => {
       return null;
     }
   };
+
+   // Add a print function
+  const handlePrintReport = () => {
+  // Create a new window for printing
+  const printWindow = window.open('', '_blank');
+  
+  // Get the filtered data based on current filters
+  const filteredCertificates = filterDataByDateAndResident(certificates);
+  
+  // Generate the HTML content for the print window
+  const printContent = `
+    <!DOCTYPE html>
+    <html>
+      <head>
+        <title>Barangay 145 Report</title>
+        <style>
+          @page {
+            size: letter;
+            margin: 0;
+            padding: 0;
+          }
+          body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 0;
+            color: #333;
+          }
+          .header {
+            position: relative;
+            height: 200px;
+            background: #f5f5f5;
+            border-bottom: 1px solid #ddd;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+          }
+          .header-text {
+            text-align: center;
+            position: absolute;
+            width: 100%;
+            left: 0;
+          }
+          .content {
+            padding: 20px;
+            line-height: 1.6;
+          }
+          .report-title {
+            text-align: center;
+            margin-bottom: 30px;
+            font-size: 24px;
+            font-weight: bold;
+            color: #41644A;
+          }
+          .report-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 20px;
+          }
+          .report-table th, .report-table td {
+            border: 1px solid #ddd;
+            padding: 8px 12px;
+            text-align: left;
+          }
+          .report-table th {
+            background-color: #f2f2f2;
+            font-weight: bold;
+          }
+          .report-table tr:nth-child(even) {
+            background-color: #f9f9f9;
+          }
+          .footer {
+            margin-top: 30px;
+            text-align: center;
+            font-size: 12px;
+            color: #777;
+          }
+          .no-data {
+            text-align: center;
+            padding: 20px;
+            font-style: italic;
+            color: #777;
+          }
+        </style>
+      </head>
+      <body>
+        <div class="header">
+          <div id="certificate-preview" style="position: relative; width: 100%; height: 200px; background: #fff;">
+            <img style="position: absolute; width: 80px; height: 80px; top: 60px; left: 40px;" src="${CaloocanLogo}" alt="Logo 1" />
+            <img style="position: absolute; width: 80px; height: 80px; top: 60px; left: 130px;" src="${BagongPilipinas}" alt="Logo 2" />
+            <img style="position: absolute; width: 100px; height: 100px; top: 50px; right: 40px;" src="${Logo145}" alt="Logo 3" />
+            <img style="position: absolute; opacity: 0.1; width: 550px; left: 50%; top: 270px; transform: translateX(-50%);" src="${Logo145}" alt="Watermark" />
+            
+            <div class="header-text" style="top: 50px;">
+              <div style="font-size: 20px; font-weight: bold; font-family: 'Lucida Calligraphy', cursive; color: #000;">
+                Republic of the Philippines
+              </div>
+            </div>
+            <div class="header-text" style="top: 84px;">
+              <div style="font-size: 13pt; font-weight: bold; font-family: 'Arial, sans-serif'; color: #000;">
+                CITY OF CALOOCAN
+              </div>
+            </div>
+            <div class="header-text" style="top: 110px;">
+              <div style="font-size: 18px; font-weight: bold; font-family: 'Arial Black', sans-serif; color: #000;">
+                BARANGAY 145 ZONES 13 DIST. 1
+              </div>
+            </div>
+            <div class="header-text" style="top: 138px;">
+              <div style="font-size: 18px; font-weight: bold; font-family: 'Arial Black', sans-serif'; color: #000;">
+                Tel. No. 8711 - 7134
+              </div>
+            </div>
+            <div class="header-text" style="top: 166px;">
+              <div style="font-size: 19px; font-weight: bold; font-family: 'Arial Black', sans-serif'; color: #000;">
+                OFFICE OF THE BARANGAY CHAIRMAN
+              </div>
+            </div>
+          </div>
+        </div>
+        
+        <div class="content">
+          <h1 class="report-title">Certificate Report</h1>
+          
+          <div style="margin-bottom: 20px;">
+            <p><strong>Report Period:</strong> ${monthFilter === 'all' ? 'All Months' : months[monthFilter - 1]} ${yearFilter === 'all' ? 'All Years' : yearFilter}</p>
+            ${selectedResident ? `<p><strong>Resident:</strong> ${selectedResident.full_name}</p>` : ''}
+          </div>
+          
+          ${filteredCertificates.length > 0 ? `
+            <table class="report-table">
+              <thead>
+                <tr>
+                  <th>Certificate ID</th>
+                  <th>Resident Name</th>
+                  <th>Certificate Type</th>
+                  <th>Reason</th>
+                  <th>Date Issued</th>
+                  <th>Validity Period</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${filteredCertificates.map(cert => `
+                  <tr>
+                    <td>${cert.id}</td>
+                    <td>${cert.full_name}</td>
+                    <td>${cert.certificate_type}</td>
+                    <td>${cert.reason || 'Not specified'}</td>
+                    <td>${new Date(cert.date_issued).toLocaleDateString()}</td>
+                    <td>${cert.validity_period || 'Not specified'}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          ` : '<div class="no-data">No certificates found for the selected criteria.</div>'}
+          
+          <div class="footer">
+            <p>Generated on ${new Date().toLocaleDateString()} at ${new Date().toLocaleTimeString()}</p>
+            <p>Barangay 145 Management System</p>
+          </div>
+        </div>
+      </body>
+    </html>
+  `;
+  
+  // Write the content to the new window
+  printWindow.document.write(printContent);
+  printWindow.document.close();
+  
+  // Wait for the content to be loaded before printing
+  printWindow.onload = function() {
+    printWindow.focus();
+    printWindow.print();
+    printWindow.close();
+  };
+};
+
+  
 
   useEffect(() => {
     const fetchData = async () => {
@@ -680,6 +862,30 @@ const Reports = ({ getToken }) => {
             >
               Reset Filters
             </Button>
+
+             
+            {/* NEW: Print Button */}
+            <Button
+              variant="contained"
+              startIcon={<PrintIcon />}
+              onClick={handlePrintReport}
+              sx={{
+                height: 56,
+                borderRadius: 2,
+                fontWeight: 'bold',
+                px: 3,
+                textTransform: 'none',
+                whiteSpace: 'nowrap',
+                ml: 1,
+                backgroundColor: '#E9762B',
+                '&:hover': {
+                  backgroundColor: '#d4681f',
+                },
+              }}
+            >
+              Print Report
+            </Button>
+            
           </Grid>
         </Grid>
       </Paper>

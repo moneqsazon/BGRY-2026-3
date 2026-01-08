@@ -616,43 +616,43 @@ export default function BarangayClearance() {
     }
   }
 
-  // Modify handleUpdate function
-  async function handleUpdate() {
-    try {
-      const updatedFormData = {
-        ...formData,
-        validity_period: getValidityPeriod('Barangay Clearance'), // Add validity period
-      };
+ // Modify handleUpdate function
+async function handleUpdate() {
+  try {
+    const updatedFormData = {
+      ...formData,
+      validity_period: getValidityPeriod('Barangay Clearance'), // Add validity period
+    };
 
-      const res = await fetch(`${apiBase}/barangay-clearance/${editingId}`, {
-        method: 'PUT',
-        headers: getAuthHeaders(),
-        body: JSON.stringify(toServerPayload(updatedFormData)),
-      });
-      if (!res.ok) throw new Error('Update failed');
-      const updatedData = await res.json();
-      // The backend creates a NEW record, so we need to add it to records and remove/replace the old one
-      const updatedRec = { 
-        ...updatedData,
-        validity_period: getValidityPeriod('Barangay Clearance')
-      };
-      // Remove old record and add new one
-      setRecords([updatedRec, ...records.filter((r) => r.barangay_clearance_id !== editingId)]);
-      setSelectedRecord(updatedRec);
+    const res = await fetch(`${apiBase}/barangay-clearance/${editingId}`, {
+      method: 'PUT',
+      headers: getAuthHeaders(),
+      body: JSON.stringify(toServerPayload(updatedFormData)),
+    });
+    if (!res.ok) throw new Error('Update failed');
+    const updatedData = await res.json();
+    // The backend creates a NEW record, so we need to add it to records and remove/replace the old one
+    const updatedRec = { 
+      ...updatedData,
+      validity_period: getValidityPeriod('Barangay Clearance')
+    };
+    // Remove old record and add new one
+    setRecords([updatedRec, ...records.filter((r) => r.barangay_clearance_id !== editingId)]);
+    setSelectedRecord(updatedRec);
 
-      // Save to certificates table
-      await saveCertificate(updated, false);
+    // Save to certificates table - FIXED: Use updatedRec instead of updated
+    await saveCertificate(updatedRec, false);
 
-      // Store the updated certificate data
-      storeCertificateData(updated);
+    // Store the updated certificate data - FIXED: Use updatedRec instead of updated
+    storeCertificateData(updatedRec);
 
-      resetForm();
-      setActiveTab('records');
-    } catch (e) {
-      console.error(e);
-      alert('Failed to update record');
-    }
+    resetForm();
+    setActiveTab('records');
+  } catch (e) {
+    console.error(e);
+    alert('Failed to update record');
   }
+}
 
   // Keep handleDelete as is (no changes needed for the certificates table)
   async function handleDelete(id) {
@@ -1554,7 +1554,7 @@ export default function BarangayClearance() {
 
                     {/* QR Code */}
                     {qrCodeUrl && (
-                      <div style={{ marginTop: '15px' }}>
+                      <div style={{ marginTop: '5px' }}>
                         <div
                           onClick={handleQrCodeClick}
                           style={{

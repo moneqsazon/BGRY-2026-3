@@ -30,6 +30,15 @@ import {
   useTheme,
   alpha,
   MobileStepper,
+  CircularProgress,
+  Dialog,
+  DialogTitle,
+  DialogContent,
+  DialogActions,
+  TextField,
+  FormControl,
+  InputLabel,
+  Select,
 } from '@mui/material';
 import {
   People as PeopleIcon,
@@ -68,10 +77,13 @@ import {
   Description as DescriptionIcon,
   AccessibilityNew as AccessibilityNewIcon,
   Groups as GroupsIcon,
+  TrendingDown as TrendingDownIcon,
 } from '@mui/icons-material';
 import { Pause, PlayArrow } from '@mui/icons-material';
+import { useNavigate } from 'react-router-dom';
 
 const BarangayDashboard = () => {
+  const navigate = useNavigate();
   const theme = useTheme();
   const [currentMonth, setCurrentMonth] = useState(new Date());
   const [activeTab, setActiveTab] = useState(0);
@@ -79,318 +91,524 @@ const BarangayDashboard = () => {
   const [activeStep, setActiveStep] = useState(0);
   const open = Boolean(anchorEl);
   const [demoStep, setDemoStep] = useState(0);
+  
 
-  // Dummy data
-  const stats = {
-    residents: 2847,
-    households: 612,
-    certificates: 534,
-    healthCheckups: 186,
-    pendingRequests: 23,
-    announcements: 8,
-    events: 5,
-    complaints: 12,
-  };
+  // --- NEW STATE FOR DASHBOARD STATS ---
+  const [stats, setStats] = useState({
+    residents: { count: 0, change: { value: 0, type: 'neutral' } },
+    households: { count: 0, change: { value: 0, type: 'neutral' } },
+    certificates: { count: 0, change: { value: 0, type: 'neutral' } },
+    healthCheckups: { count: 0, change: { value: 0, type: 'neutral' } },
+    demographics: {
+      seniorCitizens: { count: 0, change: { value: 0, type: 'neutral' } },
+      soloParents: { count: 0, change: { value: 0, type: 'neutral' } },
+      youth: { count: 0, change: { value: 0, type: 'neutral' } },
+    },
+  });
+  const [statsLoading, setStatsLoading] = useState(true);
+  const [statsError, setStatsError] = useState(null);
 
+  // --- STATE FOR MODALS ---
+  const [eventModalOpen, setEventModalOpen] = useState(false);
+  const [officialsModalOpen, setOfficialsModalOpen] = useState(false);
+  const [announcementModalOpen, setAnnouncementModalOpen] = useState(false);
+  const [eventDetailsModalOpen, setEventDetailsModalOpen] = useState(false);
+  const [selectedDayEvents, setSelectedDayEvents] = useState([]);
+  const [upcomingEvents, setUpcomingEvents] = useState([]);
+  const [recentActivities, setRecentActivities] = useState([]);
+  
+  // --- STATE FOR DATA ---
+  const [events, setEvents] = useState([]);
+  const [officials, setOfficials] = useState([]);
+  const [announcements, setAnnouncements] = useState([]);
+  
+  // --- STATE FOR FORMS ---
+  const [eventForm, setEventForm] = useState({
+    title: '',
+    date: new Date(),
+    time: '09:00',
+    type: 'Community',
+    location: 'Barangay Hall'
+  });
+  const [officialForm, setOfficialForm] = useState({
+    name: '',
+    position: ''
+  });
+  const [announcementForm, setAnnouncementForm] = useState({
+    title: '',
+    content: '',
+    type: 'Notice',
+    date: new Date()
+  });
+  
+  // --- STATE FOR EDITING ---
+  const [editingEvent, setEditingEvent] = useState(null);
+  const [editingOfficial, setEditingOfficial] = useState(null);
+  const [editingAnnouncement, setEditingAnnouncement] = useState(null);
+
+  // --- DUMMY DATA (for other parts of the dashboard) ---
   const quickActions = [
-    {
-      id: 1,
-      title: 'Add Resident',
-      description: 'Register new resident',
-      icon: <AddIcon />,
-      color: '#41644A',
-    },
-    {
-      id: 2,
-      title: 'Issue Certificate',
-      description: 'Create new certificate',
-      icon: <AssignmentIcon />,
-      color: '#E9762B',
-    },
-    {
-      id: 3,
-      title: 'Schedule Event',
-      description: 'Plan community event',
-      icon: <EventIcon />,
-      color: '#41644A',
-    },
-    {
-      id: 4,
-      title: 'Announcement',
-      description: 'Create announcement',
-      icon: <CampaignIcon />,
-      color: '#E9762B',
-    },
-    {
-      id: 5,
-      title: 'Barangay Officials ',
-      description: 'Manage barangay officials',
-      icon: <HealthIcon />,
-      color: '#41644A',
-    },
-    {
-      id: 6,
-      title: 'Generate Reports',
-      description: 'Create barangay reports',
-      icon: <AssessmentIcon />,
-      color: '#E9762B',
-    },
+    { id: 1, title: 'Add Resident', description: 'Register new resident', icon: <AddIcon />, color: '#41644A' },
+    { id: 2, title: 'Issue Certificate', description: 'Create new certificate', icon: <AssignmentIcon />, color: '#E9762B' },
+    { id: 3, title: 'Schedule Event', description: 'Plan community event', icon: <EventIcon />, color: '#41644A' },
+    { id: 4, title: 'Announcement', description: 'Create announcement', icon: <CampaignIcon />, color: '#E9762B' },
+    { id: 5, title: 'Barangay Officials ', description: 'Manage barangay officials', icon: <HealthIcon />, color: '#41644A' },
+    { id: 6, title: 'Generate Reports', description: 'Create barangay reports', icon: <AssessmentIcon />, color: '#E9762B' },
   ];
+  
+  const missionVision = { 
+    mission: 'To provide quality public service and promote transparency, accountability, and good governance for the welfare of our constituents.', 
+    vision: 'To be a model barangay with empowered citizens, sustainable development, and progressive community.' 
+  };
+  
+  const about = { 
+    description: 'Barangay 145 is a vibrant community located in the heart of the city. With a population of over 2,800 residents, we are committed to providing excellent public services and fostering community development.', 
+    history: 'Established in 1975, Barangay 145 has grown from a small residential area to a thriving community with various commercial establishments and public facilities.', 
+    officials: [] 
+  };
+  
+  
 
-  const announcements = [
-    {
-      id: 1,
-      title: 'Water Interruption Notice',
-      content:
-        'Water supply will be interrupted on June 20 from 9 AM to 5 PM for maintenance in Zone 3.',
-      date: 'June 15, 2023',
-      type: 'Notice',
-    },
-    {
-      id: 2,
-      title: 'Community Clean-up Drive',
-      content:
-        'Join us for our monthly clean-up drive on June 25 at 7 AM. Meeting point at the Barangay Hall.',
-      date: 'June 14, 2023',
-      type: 'Event',
-    },
-    {
-      id: 3,
-      title: 'Vaccination Schedule',
-      content:
-        'Free COVID-19 vaccination will be available on June 22 at the Health Center. First come, first served.',
-      date: 'June 13, 2023',
-      type: 'Health',
-    },
-    {
-      id: 4,
-      title: 'Senior Citizens Meeting',
-      content:
-        'Monthly senior citizens meeting will be held on June 30 at 2 PM in the Barangay Hall.',
-      date: 'June 12, 2023',
-      type: 'Meeting',
-    },
-  ];
+  // --- NEW: Component to display trends ---
+  const TrendDisplay = ({ change }) => {
+    if (change.type === 'neutral') {
+      return <Typography variant="body2" color="#757575">No change from last month</Typography>;
+    }
+    const isIncrease = change.type === 'increase';
+    const iconColor = isIncrease ? '#4CAF50' : '#F44336';
+    const textColor = isIncrease ? '#2E7D32' : '#C62828';
+    const IconComponent = isIncrease ? TrendingUpIcon : TrendingDownIcon;
 
-  const missionVision = {
-    mission:
-      'To provide quality public service and promote transparency, accountability, and good governance for the welfare of our constituents.',
-    vision:
-      'To be a model barangay with empowered citizens, sustainable development, and progressive community.',
+    return (
+      <Box sx={{ display: 'flex', alignItems: 'center' }}>
+        <IconComponent sx={{ color: iconColor, mr: 1, fontSize: '1rem' }} />
+        <Typography variant="body2" color={textColor}>
+          {change.value}% from last month
+        </Typography>
+      </Box>
+    );
   };
 
-  const about = {
-    description:
-      'Barangay 145 is a vibrant community located in the heart of the city. With a population of over 2,800 residents, we are committed to providing excellent public services and fostering community development.',
-    history:
-      'Established in 1975, Barangay 145 has grown from a small residential area to a thriving community with various commercial establishments and public facilities.',
-    officials: [
-      { name: 'Juan Dela Cruz', position: 'Barangay Captain' },
-      { name: 'Maria Santos', position: 'Barangay Secretary' },
-      { name: 'Jose Reyes', position: 'Barangay Treasurer' },
-      { name: 'Ana Garcia', position: 'Barangay Councilor' },
-    ],
-  };
 
-  const upcomingEvents = [
-    {
-      id: 1,
-      title: 'Community Clean-up Drive',
-      date: 'June 20, 2023',
-      time: '7:00 AM',
-      type: 'Community',
-    },
-    {
-      id: 2,
-      title: 'Senior Citizens Meeting',
-      date: 'June 22, 2023',
-      time: '2:00 PM',
-      type: 'Meeting',
-    },
-    {
-      id: 3,
-      title: 'Health Vaccination Program',
-      date: 'June 25, 2023',
-      time: '9:00 AM',
-      type: 'Health',
-    },
-    {
-      id: 4,
-      title: 'Youth Sports Festival',
-      date: 'July 1, 2023',
-      time: '8:00 AM',
-      type: 'Community',
-    },
-    {
-      id: 5,
-      title: 'Barangay Assembly',
-      date: 'July 5, 2023',
-      time: '3:00 PM',
-      type: 'Meeting',
-    },
-  ];
+  // Add these helper functions inside your component, before the return statement
+const getIconComponent = (iconName) => {
+  switch(iconName) {
+    case 'People': return <PeopleIcon />;
+    case 'Assignment': return <AssignmentIcon />;
+    case 'LocalHospital': return <HealthIcon />;
+    case 'Campaign': return <CampaignIcon />;
+    case 'EventNote': return <EventIcon />;
+    default: return <InfoIcon />;
+  }
+};
 
-  const recentActivities = [
-    {
-      id: 1,
-      action: 'New resident registered',
-      detail: 'Maria Santos from Zone 3',
-      time: '2 hours ago',
-      icon: <PeopleIcon />,
-      color: '#41644A',
-    },
-    {
-      id: 2,
-      action: 'Certificate issued',
-      detail: 'Barangay Clearance for Juan Dela Cruz',
-      time: '3 hours ago',
-      icon: <AssignmentIcon />,
-      color: '#0D4715',
-    },
-    {
-      id: 3,
-      action: 'Health checkup conducted',
-      detail: '15 residents from Zone 2',
-      time: '5 hours ago',
-      icon: <HealthIcon />,
-      color: '#E9762B',
-    },
-    {
-      id: 4,
-      action: 'Announcement posted',
-      detail: 'Water interruption notice for Zone 1',
-      time: '1 day ago',
-      icon: <CampaignIcon />,
-      color: '#41644A',
-    },
-    {
-      id: 5,
-      action: 'Event scheduled',
-      detail: 'Community Clean-up Drive',
-      time: '2 days ago',
-      icon: <EventIcon />,
-      color: '#0D4715',
-    },
-  ];
+const formatTimeAgo = (timestamp) => {
+    const now = new Date();
+    const past = new Date(timestamp);
+    const diffInSeconds = Math.floor((now - past) / 1000);
 
-  const notifications = [
-    {
-      id: 1,
-      title: 'Certificate Request',
-      message: '5 pending certificate requests',
-      time: 'Just now',
-      type: 'request',
-    },
-    {
-      id: 2,
-      title: 'New Resident',
-      message: '3 new resident registrations',
-      time: '1 hour ago',
-      type: 'info',
-    },
-    {
-      id: 3,
-      title: 'System Update',
-      message: 'New features added to certificate processing',
-      time: '3 hours ago',
-      type: 'update',
-    },
-    {
-      id: 4,
-      title: 'Meeting Reminder',
-      message: 'Senior Citizens Meeting tomorrow at 2:00 PM',
-      time: '5 hours ago',
-      type: 'reminder',
-    },
-  ];
+    if (diffInSeconds < 60) return 'Just now';
+    if (diffInSeconds < 3600) return `${Math.floor(diffInSeconds / 60)} minutes ago`;
+    if (diffInSeconds < 86400) return `${Math.floor(diffInSeconds / 3600)} hours ago`;
+    return `${Math.floor(diffInSeconds / 86400)} days ago`;
+};
 
-  const demographics = {
-    seniorCitizens: { count: 387 },
-    soloParents: { count: 124 },
-    personsWithDisability: { count: 67 },
-    youth: { count: 842 },
-  };
+  
 
+  // --- UPDATED: demographicStats array uses new state ---
   const demographicStats = [
-    {
-      label: 'Senior Citizens',
-      value: demographics.seniorCitizens.count,
-      icon: <PersonIcon />,
-      color1: '#41644A',
-      color2: '#0D4715',
-    },
-    {
-      label: 'Solo Parents',
-      value: demographics.soloParents.count,
-      icon: <PeopleIcon />,
-      color1: '#E9762B',
-      color2: '#d4681f',
-    },
-    {
-      label: 'PWD',
-      value: demographics.personsWithDisability.count,
-      icon: <AccessibilityNewIcon />,
-      color1: '#41644A',
-      color2: '#0D4715',
-    },
-    {
-      label: 'Youth',
-      value: demographics.youth.count,
-      icon: <GroupsIcon />,
-      color1: '#E9762B',
-      color2: '#d4681f',
-    },
+    { label: 'Senior Citizens', value: stats.demographics.seniorCitizens.count, change: stats.demographics.seniorCitizens.change, icon: <PersonIcon />, color1: '#41644A', color2: '#0D4715' },
+    { label: 'Solo Parents', value: stats.demographics.soloParents.count, change: stats.demographics.soloParents.change, icon: <PeopleIcon />, color1: '#E9762B', color2: '#d4681f' },
+    { label: 'Youth', value: stats.demographics.youth.count, change: stats.demographics.youth.change, icon: <GroupsIcon />, color1: '#41644A', color2: '#0D4715' },
   ];
+
+ // --- NEW: useEffect to fetch data ---
+useEffect(() => {
+  const fetchStats = async () => {
+    try {
+      setStatsLoading(true);
+      const token = localStorage.getItem('token');
+      const response = await fetch('http://localhost:5000/home/stats', {
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to fetch dashboard stats');
+      }
+
+      const data = await response.json();
+      setStats(data);
+      setStatsError(null);
+    } catch (error) {
+      setStatsError('Failed to fetch dashboard stats');
+      console.error(error);
+    } finally {
+      setStatsLoading(false); // This is the key line that was missing!
+    }
+  };
+
+  // Call all the fetch functions
+  fetchStats();
+  fetchEvents();
+  fetchOfficials();
+  fetchAnnouncements();
+  fetchRecentActivities();
+}, []); // The empty dependency array ensures this runs only once on mount
+
+  // --- FETCH FUNCTIONS ---
+  const fetchEvents = async () => {
+    console.log("Fetching events...");
+    try {
+      const token = localStorage.getItem('token');
+      const response = await fetch('http://localhost:5000/events', {
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+      });
+      console.log("Events response status:", response.status);
+      
+      if (response.ok) {
+        const data = await response.json();
+        console.log("Fetched events data:", data);
+        setEvents(data);
+        
+        // FIX: Update the state variable instead of mutating the const
+        const formattedEvents = data.map(event => ({
+          id: event.id,
+          title: event.title,
+          date: new Date(event.date).toLocaleDateString(),
+          time: event.time,
+          type: event.type
+        }));
+        setUpcomingEvents(formattedEvents); // Use the state setter function
+        console.log("Formatted upcoming events:", formattedEvents);
+      } else {
+          console.error("Failed to fetch events, status:", response.status);
+      }
+    } catch (error) {
+      console.error('Error fetching events:', error);
+    }
+  };
+  
+  const fetchOfficials = async () => {
+    try {
+      const token = localStorage.getItem('token');
+      const response = await fetch('http://localhost:5000/officials', {
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+      });
+      if (response.ok) {
+        const data = await response.json();
+        setOfficials(data);
+        // FIX: No longer need to update the static 'about' object
+        // The UI will now read directly from the 'officials' state
+      }
+    } catch (error) {
+      console.error('Error fetching officials:', error);
+    }
+  };
+  
+  
+  const fetchAnnouncements = async () => {
+    try {
+      const token = localStorage.getItem('token');
+      const response = await fetch('http://localhost:5000/announcements', {
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+      });
+      if (response.ok) {
+        const data = await response.json();
+        setAnnouncements(data);
+        // Update announcements with real data
+      //  announcements.length = 0;
+     //   announcements.push(...data.map(announcement => ({
+       //   id: announcement.id,
+       //   title: announcement.title,
+       //   content: announcement.content,
+       //   date: new Date(announcement.date).toLocaleDateString(),
+       //   type: announcement.type
+     //   })));
+      }
+    } catch (error) {
+      console.error('Error fetching announcements:', error);
+    }
+  };
+
+  const fetchRecentActivities = async () => {
+  try {
+    const token = localStorage.getItem('token');
+    const response = await fetch('http://localhost:5000/activity/recent', {
+      headers: {
+        'Authorization': `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+    });
+    if (response.ok) {
+      const data = await response.json();
+      // Map the icon names from the DB to actual icon components
+      const activitiesWithIcons = data.map(activity => ({
+        ...activity,
+        icon: getIconComponent(activity.icon_name), // Helper function needed
+        time: formatTimeAgo(activity.time) // Helper function needed
+      }));
+      setRecentActivities(activitiesWithIcons);
+    }
+  } catch (error) {
+    console.error('Error fetching recent activities:', error);
+  }
+  };
+
+  
+  // --- HANDLERS ---
+  // Find this function and fix the typo
+const handleQuickAction = (action) => {
+  switch (action) {
+    case 'Add Resident':
+      navigate('/residents', { state: { openModal: true } });
+      break;
+    case 'Issue Certificate':
+      navigate('/certification-action');
+      break;
+    case 'Schedule Event':
+      setEventModalOpen(true);
+      break;
+    // FIX: The title in quickActions has a trailing space. We need to match it exactly.
+    case 'Barangay Officials ': // <-- ADD A TRAILING SPACE HERE
+      setOfficialsModalOpen(true);
+      break;
+    case 'Announcement':
+      setAnnouncementModalOpen(true);
+      break;
+    case 'Generate Reports':
+      navigate('/reports');
+      break;
+    default:
+      console.log(`Action ${action} not implemented yet`);
+  }
+};
+  
+  // Event handlers
+  const handleEventSubmit = async () => {
+    try {
+      const token = localStorage.getItem('token');
+      const url = editingEvent 
+        ? `http://localhost:5000/events/${editingEvent.id}`
+        : 'http://localhost:5000/events';
+      
+      const method = editingEvent ? 'PUT' : 'POST';
+      
+      const response = await fetch(url, {
+        method,
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          ...eventForm,
+          date: eventForm.date.toISOString().split('T')[0] // Format date as YYYY-MM-DD
+        }),
+      });
+      
+      if (response.ok) {
+        fetchEvents();
+        setEventForm({
+          title: '',
+          date: new Date(),
+          time: '09:00',
+          type: 'Community',
+          location: 'Barangay Hall'
+        });
+        setEditingEvent(null);
+        setEventModalOpen(false);
+      }
+    } catch (error) {
+      console.error('Error saving event:', error);
+    }
+  };
+  
+  const handleDeleteEvent = async (id) => {
+    try {
+      const token = localStorage.getItem('token');
+      const response = await fetch(`http://localhost:5000/events/${id}`, {
+        method: 'DELETE',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+      });
+      
+      if (response.ok) {
+        fetchEvents();
+      }
+    } catch (error) {
+      console.error('Error deleting event:', error);
+    }
+  };
+  
+  const handleEditEvent = (event) => {
+    setEventForm({
+      title: event.title,
+      date: new Date(event.date),
+      time: event.time,
+      type: event.type,
+      location: event.location || 'Barangay Hall'
+    });
+    setEditingEvent(event);
+    setEventModalOpen(true);
+  };
+  
+  // Officials handlers
+  const handleOfficialSubmit = async () => {
+    try {
+      const token = localStorage.getItem('token');
+      const url = editingOfficial 
+        ? `http://localhost:5000/officials/${editingOfficial.id}`
+        : 'http://localhost:5000/officials';
+      
+      const method = editingOfficial ? 'PUT' : 'POST';
+      
+      const response = await fetch(url, {
+        method,
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(officialForm),
+      });
+      
+      if (response.ok) {
+        fetchOfficials();
+        setOfficialForm({ name: '', position: '' });
+        setEditingOfficial(null);
+        setOfficialsModalOpen(false);
+      }
+    } catch (error) {
+      console.error('Error saving official:', error);
+    }
+  };
+  
+  const handleDeleteOfficial = async (id) => {
+    try {
+      const token = localStorage.getItem('token');
+      const response = await fetch(`http://localhost:5000/officials/${id}`, {
+        method: 'DELETE',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+      });
+      
+      if (response.ok) {
+        fetchOfficials();
+      }
+    } catch (error) {
+      console.error('Error deleting official:', error);
+    }
+  };
+  
+  const handleEditOfficial = (official) => {
+    setOfficialForm({
+      name: official.name,
+      position: official.position
+    });
+    setEditingOfficial(official);
+    setOfficialsModalOpen(true);
+  };
+  
+  // Announcement handlers
+  const handleAnnouncementSubmit = async () => {
+    try {
+      const token = localStorage.getItem('token');
+      const url = editingAnnouncement 
+        ? `http://localhost:5000/announcements/${editingAnnouncement.id}`
+        : 'http://localhost:5000/announcements';
+      
+      const method = editingAnnouncement ? 'PUT' : 'POST';
+      
+      const response = await fetch(url, {
+        method,
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          ...announcementForm,
+          date: announcementForm.date.toISOString().split('T')[0] // Format date as YYYY-MM-DD
+        }),
+      });
+      
+      if (response.ok) {
+        fetchAnnouncements();
+        setAnnouncementForm({
+          title: '',
+          content: '',
+          type: 'Notice',
+          date: new Date()
+        });
+        setEditingAnnouncement(null);
+        setAnnouncementModalOpen(false);
+      }
+    } catch (error) {
+      console.error('Error saving announcement:', error);
+    }
+  };
+  
+  const handleDeleteAnnouncement = async (id) => {
+    try {
+      const token = localStorage.getItem('token');
+      const response = await fetch(`http://localhost:5000/announcements/${id}`, {
+        method: 'DELETE',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+      });
+      
+      if (response.ok) {
+        fetchAnnouncements();
+      }
+    } catch (error) {
+      console.error('Error deleting announcement:', error);
+    }
+  };
+  
+  const handleEditAnnouncement = (announcement) => {
+    setAnnouncementForm({
+      title: announcement.title,
+      content: announcement.content,
+      type: announcement.type,
+      date: new Date(announcement.date)
+    });
+    setEditingAnnouncement(announcement);
+    setAnnouncementModalOpen(true);
+  };
 
   useEffect(() => {
     const interval = setInterval(() => {
       setDemoStep((prev) => (prev + 1) % demographicStats.length);
     }, 4000);
-
     return () => clearInterval(interval);
-  }, []);
+  }, [demographicStats.length]);
 
-  const handleNext = () => {
-    setActiveStep((prevActiveStep) => (prevActiveStep + 1) % 3);
-  };
-
-  const handleBack = () => {
-    setActiveStep((prevActiveStep) => (prevActiveStep - 1 + 3) % 3);
-  };
-
-  const handleMenuClick = (event) => {
-    setAnchorEl(event.currentTarget);
-  };
-
-  const handleMenuClose = () => {
-    setAnchorEl(null);
-  };
-
-  const handleTabChange = (event, newValue) => {
-    setActiveTab(newValue);
-  };
-
-  const handlePrevMonth = () => {
-    setCurrentMonth(
-      new Date(currentMonth.getFullYear(), currentMonth.getMonth() - 1, 1)
-    );
-  };
-
-  const handleNextMonth = () => {
-    setCurrentMonth(
-      new Date(currentMonth.getFullYear(), currentMonth.getMonth() + 1, 1)
-    );
-  };
-
-  // Calendar days generation
-  const getDaysInMonth = (date) => {
-    return new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
-  };
-
-  const getFirstDayOfMonth = (date) => {
-    return new Date(date.getFullYear(), date.getMonth(), 1).getDay();
-  };
-
+  // ... (keep all other existing handler functions)
+  const handleNext = () => { setActiveStep((prevActiveStep) => (prevActiveStep + 1) % 3); };
+  const handleBack = () => { setActiveStep((prevActiveStep) => (prevActiveStep - 1 + 3) % 3); };
+  const handleMenuClick = (event) => { setAnchorEl(event.currentTarget); };
+  const handleMenuClose = () => { setAnchorEl(null); };
+  const handleTabChange = (event, newValue) => { setActiveTab(newValue); };
+  const handlePrevMonth = () => { setCurrentMonth(new Date(currentMonth.getFullYear(), currentMonth.getMonth() - 1, 1)); };
+  const handleNextMonth = () => { setCurrentMonth(new Date(currentMonth.getFullYear(), currentMonth.getMonth() + 1, 1)); };
+  const getDaysInMonth = (date) => { return new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate(); };
+  const getFirstDayOfMonth = (date) => { return new Date(date.getFullYear(), date.getMonth(), 1).getDay(); };
+  
   const renderCalendarDays = () => {
     const daysInMonth = getDaysInMonth(currentMonth);
     const firstDayOfMonth = getFirstDayOfMonth(currentMonth);
@@ -416,7 +634,15 @@ const BarangayDashboard = () => {
 
     // Add cells for each day of the month
     for (let day = 1; day <= daysInMonth; day++) {
-      const hasEvent = [5, 12, 15, 20, 22, 25].includes(day);
+      // Check if there's an event on this day
+      const dayEvents = events.filter(event => {
+        const eventDate = new Date(event.date);
+        return eventDate.getDate() === day && 
+               eventDate.getMonth() === currentMonth.getMonth() && 
+               eventDate.getFullYear() === currentMonth.getFullYear();
+      });
+      
+      const hasEvent = dayEvents.length > 0;
       const isToday =
         new Date().getDate() === day &&
         new Date().getMonth() === currentMonth.getMonth() &&
@@ -435,7 +661,7 @@ const BarangayDashboard = () => {
             borderRight: '1px solid rgba(0,0,0,0.1)',
             borderBottom: '1px solid rgba(0,0,0,0.1)',
             backgroundColor: isToday ? alpha('#E9762B', 0.15) : '#FFFFFF',
-            cursor: 'pointer',
+            cursor: hasEvent ? 'pointer' : 'default',
             position: 'relative',
             '&:hover': {
               backgroundColor: isToday
@@ -446,6 +672,12 @@ const BarangayDashboard = () => {
               borderRight: 'none',
             },
           }}
+          onClick={() => {
+  if (hasEvent) {
+    setSelectedDayEvents(dayEvents); // Set the events for the modal
+    setEventDetailsModalOpen(true); // Open the modal
+  }
+}}
         >
           <Typography
             variant="caption"
@@ -479,72 +711,15 @@ const BarangayDashboard = () => {
   };
 
   return (
-    <Box
-      sx={{
-        display: 'flex',
-        flexDirection: 'column',
-        minHeight: '100vh',
-        backgroundColor: '#F1F0E9',
-      }}
-    >
+    <Box sx={{ display: 'flex', flexDirection: 'column', minHeight: '100vh', backgroundColor: '#F1F0E9' }}>
       {/* Header */}
-      <Box
-        sx={{
-          backgroundColor: '#FFFFFF',
-          // Enhanced shadow with a hint of your brand color for depth
-          boxShadow: '0 4px 20px rgba(65, 100, 74, 0.15)',
-          zIndex: 100,
-          position: 'sticky',
-          top: 0,
-          // Added a subtle bottom border for a crisp finish
-          borderBottom: '1px solid rgba(0, 0, 0, 0.05)',
-        }}
-      >
-        <Box
-          sx={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            // Increased Padding: px (horizontal) and py (vertical)
-            px: { xs: 3, md: 4 }, // Responsive padding
-            py: 2.5,
-          }}
-        >
+      <Box sx={{ backgroundColor: '#FFFFFF', boxShadow: '0 4px 20px rgba(65, 100, 74, 0.15)', zIndex: 100, position: 'sticky', top: 0, borderBottom: '1px solid rgba(0, 0, 0, 0.05)' }}>
+        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', px: { xs: 3, md: 4 }, py: 2.5 }}>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 2.5 }}>
-            <Avatar
-              sx={{
-                width: 56,
-                height: 56,
-                backgroundColor: '#41644A',
-                // Added a border to separate the avatar from the background
-                border: '3px solid #F1F8E9',
-                boxShadow: '0 2px 8px rgba(65, 100, 74, 0.2)',
-              }}
-            >
-              <PersonIcon sx={{ fontSize: 32 }} />
-            </Avatar>
+            <Avatar sx={{ width: 56, height: 56, backgroundColor: '#41644A', border: '3px solid #F1F8E9', boxShadow: '0 2px 8px rgba(65, 100, 74, 0.2)' }}><PersonIcon sx={{ fontSize: 32 }} /></Avatar>
             <Box>
-              <Typography
-                variant="h5"
-                sx={{
-                  fontWeight: 700,
-                  color: '#1B5E20', // Darker green for better contrast
-                  letterSpacing: '-0.5px', // Tighter tracking for a modern look
-                  lineHeight: 1.2,
-                }}
-              >
-                Welcome back, Secretary
-              </Typography>
-              <Typography
-                variant="body2"
-                sx={{
-                  color: '#558B2F', // Slightly muted green for subtext
-                  fontWeight: 500,
-                  mt: 0.5,
-                }}
-              >
-                Barangay 145 Management System
-              </Typography>
+              <Typography variant="h5" sx={{ fontWeight: 700, color: '#1B5E20', letterSpacing: '-0.5px', lineHeight: 1.2 }}>Welcome back, Secretary</Typography>
+              <Typography variant="body2" sx={{ color: '#558B2F', fontWeight: 500, mt: 0.5 }}>Barangay 145 Management System</Typography>
             </Box>
           </Box>
         </Box>
@@ -555,310 +730,106 @@ const BarangayDashboard = () => {
         {activeTab === 0 && (
           <Box sx={{ display: 'flex', gap: 2, alignItems: 'flex-start' }}>
             {/* Left Content */}
-            <Box
-              sx={{
-                flex: 1,
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 2,
-                minHeight: 0,
-              }}
-            >
-              {/* Stats Cards */}
+            <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 2, minHeight: 0 }}>
+              {/* --- UPDATED: Stats Cards Section --- */}
               <Grid item xs={1} sx={{ display: 'flex', gap: 2 }}>
-                {/* Card 1: Residents */}
-                <Grid item xs={1} sx={{ display: 'flex' }}>
-                  <Card
-                    sx={{
-                      borderRadius: 2,
-                      boxShadow: '0 4px 8px rgba(0,0,0,0.05)',
-                      overflow: 'hidden',
-                      height: '100%',
-                      width: '100%',
-                      transition: 'transform 0.4s ease, box-shadow 0.4s ease',
-                      '&:hover': {
-                        transform: 'translateY(-8px)',
-                        // Orange Glow Effect
-                        boxShadow: '0 15px 30px rgba(233, 118, 43, 0.4)',
-                      },
-                    }}
-                  >
-                    <Box
-                      sx={{
-                        p: 2,
-                        background:
-                          'linear-gradient(135deg, #41644A 0%, #0D4715 100%)',
-                        color: '#FFFFFF',
-                      }}
-                    >
-                      <Box
-                        sx={{
-                          display: 'flex',
-                          justifyContent: 'space-between',
-                          alignItems: 'center',
-                        }}
-                      >
-                        <Typography
-                          variant="h4"
-                          component="div"
-                          sx={{ fontWeight: 'bold' }}
-                        >
-                          {stats.residents}
-                        </Typography>
-                        <Avatar
-                          sx={{ backgroundColor: 'rgba(255,255,255,0.2)' }}
-                        >
-                          <PeopleIcon />
-                        </Avatar>
-                      </Box>
-                      <Typography variant="body2" sx={{ mt: 1 }}>
-                        Total Residents
-                      </Typography>
-                    </Box>
-                    <Box sx={{ p: 2, display: 'flex', alignItems: 'center' }}>
-                      <TrendingUpIcon
-                        sx={{ color: '#41644A', mr: 1, fontSize: '1rem' }}
-                      />
-                      <Typography variant="body2" color="#41644A">
-                        5% increase from last month
-                      </Typography>
-                    </Box>
-                  </Card>
-                </Grid>
-
-                {/* Card 2: Certificates */}
-                <Grid item xs={1} sx={{ display: 'flex' }}>
-                  <Card
-                    sx={{
-                      borderRadius: 2,
-                      boxShadow: '0 4px 8px rgba(0,0,0,0.05)',
-                      overflow: 'hidden',
-                      height: '100%',
-                      width: '100%',
-                      transition: 'transform 0.4s ease, box-shadow 0.4s ease',
-                      '&:hover': {
-                        transform: 'translateY(-8px)',
-                        boxShadow: '0 15px 30px rgba(233, 118, 43, 0.4)',
-                      },
-                    }}
-                  >
-                    <Box
-                      sx={{
-                        p: 2,
-                        background:
-                          'linear-gradient(135deg, #41644A 0%, #0D4715 100%)',
-                        color: '#FFFFFF',
-                      }}
-                    >
-                      <Box
-                        sx={{
-                          display: 'flex',
-                          justifyContent: 'space-between',
-                          alignItems: 'center',
-                        }}
-                      >
-                        <Typography
-                          variant="h4"
-                          component="div"
-                          sx={{ fontWeight: 'bold' }}
-                        >
-                          {stats.certificates}
-                        </Typography>
-                        <Avatar
-                          sx={{ backgroundColor: 'rgba(255,255,255,0.2)' }}
-                        >
-                          <AssignmentIcon />
-                        </Avatar>
-                      </Box>
-                      <Typography variant="body2" sx={{ mt: 1 }}>
-                        Certificates Issued
-                      </Typography>
-                    </Box>
-                    <Box sx={{ p: 2, display: 'flex', alignItems: 'center' }}>
-                      <TrendingUpIcon
-                        sx={{ color: '#41644A', mr: 1, fontSize: '1rem' }}
-                      />
-                      <Typography variant="body2" color="#41644A">
-                        12% increase from last month
-                      </Typography>
-                    </Box>
-                  </Card>
-                </Grid>
-
-                {/* Card 3: Households */}
-                <Grid item xs={1} sx={{ display: 'flex' }}>
-                  <Card
-                    sx={{
-                      borderRadius: 2,
-                      boxShadow: '0 4px 8px rgba(0,0,0,0.05)',
-                      overflow: 'hidden',
-                      height: '100%',
-                      width: '100%',
-                      transition: 'transform 0.4s ease, box-shadow 0.4s ease',
-                      '&:hover': {
-                        transform: 'translateY(-8px)',
-                        boxShadow: '0 15px 30px rgba(233, 118, 43, 0.4)',
-                      },
-                    }}
-                  >
-                    <Box
-                      sx={{
-                        p: 2,
-                        background:
-                          'linear-gradient(135deg, #41644A 0%, #0D4715 100%)',
-                        color: '#FFFFFF',
-                      }}
-                    >
-                      <Box
-                        sx={{
-                          display: 'flex',
-                          justifyContent: 'space-between',
-                          alignItems: 'center',
-                        }}
-                      >
-                        <Typography
-                          variant="h4"
-                          component="div"
-                          sx={{ fontWeight: 'bold' }}
-                        >
-                          {stats.households}
-                        </Typography>
-                        <Avatar
-                          sx={{ backgroundColor: 'rgba(255,255,255,0.2)' }}
-                        >
-                          <HomeIcon />
-                        </Avatar>
-                      </Box>
-                      <Typography variant="body2" sx={{ mt: 1 }}>
-                        Total Households
-                      </Typography>
-                    </Box>
-                    <Box sx={{ p: 2, display: 'flex', alignItems: 'center' }}>
-                      <TrendingUpIcon
-                        sx={{ color: '#41644A', mr: 1, fontSize: '1rem' }}
-                      />
-                      <Typography variant="body2" color="#41644A">
-                        3% increase from last month
-                      </Typography>
-                    </Box>
-                  </Card>
-                </Grid>
-
-                {/* Card 4: Health Checkups */}
-                <Grid item xs={1} sx={{ display: 'flex' }}>
-                  <Card
-                    sx={{
-                      borderRadius: 2,
-                      boxShadow: '0 4px 8px rgba(0,0,0,0.05)',
-                      overflow: 'hidden',
-                      height: '100%',
-                      width: '100%',
-                      transition: 'transform 0.4s ease, box-shadow 0.4s ease',
-                      '&:hover': {
-                        transform: 'translateY(-8px)',
-                        boxShadow: '0 15px 30px rgba(233, 118, 43, 0.4)',
-                      },
-                    }}
-                  >
-                    <Box
-                      sx={{
-                        p: 2,
-                        background:
-                          'linear-gradient(135deg, #41644A 0%, #0D4715 100%)',
-                        color: '#FFFFFF',
-                      }}
-                    >
-                      <Box
-                        sx={{
-                          display: 'flex',
-                          justifyContent: 'space-between',
-                          alignItems: 'center',
-                        }}
-                      >
-                        <Typography
-                          variant="h4"
-                          component="div"
-                          sx={{ fontWeight: 'bold' }}
-                        >
-                          {stats.healthCheckups}
-                        </Typography>
-                        <Avatar
-                          sx={{ backgroundColor: 'rgba(255,255,255,0.2)' }}
-                        >
-                          <HealthIcon />
-                        </Avatar>
-                      </Box>
-                      <Typography variant="body2" sx={{ mt: 1 }}>
-                        Health Checkups
-                      </Typography>
-                    </Box>
-                    <Box sx={{ p: 2, display: 'flex', alignItems: 'center' }}>
-                      <TrendingUpIcon
-                        sx={{ color: '#41644A', mr: 1, fontSize: '1rem' }}
-                      />
-                      <Typography variant="body2" color="#41644A">
-                        8% increase from last month
-                      </Typography>
-                    </Box>
-                  </Card>
-                </Grid>
-
-                {/* Card 5: Demographic */}
-                <Grid item xs={1} sx={{ display: 'flex' }}>
-                  <Card
-                    sx={{
-                      borderRadius: 2,
-                      boxShadow: '0 4px 8px rgba(0,0,0,0.05)',
-                      overflow: 'hidden',
-                      height: '100%',
-                      width: '100%',
-                      transition: 'transform 0.4s ease, box-shadow 0.4s ease',
-                      '&:hover': {
-                        transform: 'translateY(-8px)',
-                        boxShadow: '0 15px 30px rgba(233, 118, 43, 0.4)',
-                      },
-                    }}
-                  >
-                    <Box
-                      sx={{
-                        p: 2,
-                        background:
-                          'linear-gradient(135deg, #41644A 0%, #0D4715 100%)',
-                        color: '#fff',
-                      }}
-                    >
-                      <Box
-                        sx={{
-                          display: 'flex',
-                          justifyContent: 'space-between',
-                          alignItems: 'center',
-                        }}
-                      >
-                        <Typography variant="h4" fontWeight="bold">
-                          {demographicStats[demoStep].value}
-                        </Typography>
-                        <Avatar
-                          sx={{ backgroundColor: 'rgba(255,255,255,0.2)' }}
-                        >
-                          {demographicStats[demoStep].icon}
-                        </Avatar>
-                      </Box>
-
-                      <Typography variant="body2" sx={{ mt: 1 }}>
-                        {demographicStats[demoStep].label}
-                      </Typography>
-                    </Box>
-
-                    <Box sx={{ p: 2, display: 'flex', alignItems: 'center' }}>
-                      <Typography
-                        variant="body2"
-                        sx={{ color: '#41644A', fontWeight: 'bold' }}
-                      >
-                        Community Category
-                      </Typography>
-                    </Box>
-                  </Card>
-                </Grid>
+                {statsLoading ? (
+                  // Loading skeleton
+                  [1, 2, 3, 4, 5].map((i) => (
+                    <Grid item xs={1} key={i} sx={{ display: 'flex' }}>
+                      <Card sx={{ borderRadius: 2, boxShadow: '0 4px 8px rgba(0,0,0,0.05)', height: '100%', width: '100%' }}>
+                        <Box sx={{ p: 2, height: 100, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                          <CircularProgress />
+                        </Box>
+                      </Card>
+                    </Grid>
+                  ))
+                ) : statsError ? (
+                  // Error state
+                  <Box sx={{ p: 2, width: '100%' }}>
+                    <Typography color="error">{statsError}</Typography>
+                    <Button variant="outlined" onClick={() => window.location.reload()}>Retry</Button>
+                  </Box>
+                ) : (
+                  // Data loaded
+                  <>
+                    {/* Card 1: Residents */}
+                    <Grid item xs={1} sx={{ display: 'flex' }}>
+                      <Card sx={{ borderRadius: 2, boxShadow: '0 4px 8px rgba(0,0,0,0.05)', overflow: 'hidden', height: '100%', width: '100%', transition: 'transform 0.4s ease, box-shadow 0.4s ease', '&:hover': { transform: 'translateY(-8px)', boxShadow: '0 15px 30px rgba(233, 118, 43, 0.4)' } }}>
+                        <Box sx={{ p: 2, background: 'linear-gradient(135deg, #41644A 0%, #0D4715 100%)', color: '#FFFFFF' }}>
+                          <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                            <Typography variant="h4" component="div" sx={{ fontWeight: 'bold' }}>{stats.residents.count}</Typography>
+                            <Avatar sx={{ backgroundColor: 'rgba(255,255,255,0.2)' }}><PeopleIcon /></Avatar>
+                          </Box>
+                          <Typography variant="body2" sx={{ mt: 1 }}>Total Residents</Typography>
+                        </Box>
+                        <Box sx={{ p: 2, display: 'flex', alignItems: 'center' }}>
+                          <TrendDisplay change={stats.residents.change} />
+                        </Box>
+                      </Card>
+                    </Grid>
+                    {/* Card 2: Certificates */}
+                    <Grid item xs={1} sx={{ display: 'flex' }}>
+                      <Card sx={{ borderRadius: 2, boxShadow: '0 4px 8px rgba(0,0,0,0.05)', overflow: 'hidden', height: '100%', width: '100%', transition: 'transform 0.4s ease, box-shadow 0.4s ease', '&:hover': { transform: 'translateY(-8px)', boxShadow: '0 15px 30px rgba(233, 118, 43, 0.4)' } }}>
+                        <Box sx={{ p: 2, background: 'linear-gradient(135deg, #41644A 0%, #0D4715 100%)', color: '#FFFFFF' }}>
+                          <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                            <Typography variant="h4" component="div" sx={{ fontWeight: 'bold' }}>{stats.certificates.count}</Typography>
+                            <Avatar sx={{ backgroundColor: 'rgba(255,255,255,0.2)' }}><AssignmentIcon /></Avatar>
+                          </Box>
+                          <Typography variant="body2" sx={{ mt: 1 }}>Certificates Issued</Typography>
+                        </Box>
+                        <Box sx={{ p: 2, display: 'flex', alignItems: 'center' }}>
+                          <TrendDisplay change={stats.certificates.change} />
+                        </Box>
+                      </Card>
+                    </Grid>
+                    {/* Card 3: Households */}
+                    <Grid item xs={1} sx={{ display: 'flex' }}>
+                      <Card sx={{ borderRadius: 2, boxShadow: '0 4px 8px rgba(0,0,0,0.05)', overflow: 'hidden', height: '100%', width: '100%', transition: 'transform 0.4s ease, box-shadow 0.4s ease', '&:hover': { transform: 'translateY(-8px)', boxShadow: '0 15px 30px rgba(233, 118, 43, 0.4)' } }}>
+                        <Box sx={{ p: 2, background: 'linear-gradient(135deg, #41644A 0%, #0D4715 100%)', color: '#FFFFFF' }}>
+                          <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                            <Typography variant="h4" component="div" sx={{ fontWeight: 'bold' }}>{stats.households.count}</Typography>
+                            <Avatar sx={{ backgroundColor: 'rgba(255,255,255,0.2)' }}><HomeIcon /></Avatar>
+                          </Box>
+                          <Typography variant="body2" sx={{ mt: 1 }}>Total Households</Typography>
+                        </Box>
+                        <Box sx={{ p: 2, display: 'flex', alignItems: 'center' }}>
+                          <TrendDisplay change={stats.households.change} />
+                        </Box>
+                      </Card>
+                    </Grid>
+                    {/* Card 4: Health Checkups */}
+                    <Grid item xs={1} sx={{ display: 'flex' }}>
+                      <Card sx={{ borderRadius: 2, boxShadow: '0 4px 8px rgba(0,0,0,0.05)', overflow: 'hidden', height: '100%', width: '100%', transition: 'transform 0.4s ease, box-shadow 0.4s ease', '&:hover': { transform: 'translateY(-8px)', boxShadow: '0 15px 30px rgba(233, 118, 43, 0.4)' } }}>
+                        <Box sx={{ p: 2, background: 'linear-gradient(135deg, #41644A 0%, #0D4715 100%)', color: '#FFFFFF' }}>
+                          <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                            <Typography variant="h4" component="div" sx={{ fontWeight: 'bold' }}>{stats.healthCheckups.count}</Typography>
+                            <Avatar sx={{ backgroundColor: 'rgba(255,255,255,0.2)' }}><HealthIcon /></Avatar>
+                          </Box>
+                          <Typography variant="body2" sx={{ mt: 1 }}>Health Checkups</Typography>
+                        </Box>
+                        <Box sx={{ p: 2, display: 'flex', alignItems: 'center' }}>
+                          <TrendDisplay change={stats.healthCheckups.change} />
+                        </Box>
+                      </Card>
+                    </Grid>
+                    {/* Card 5: Demographic */}
+                    <Grid item xs={1} sx={{ display: 'flex' }}>
+                      <Card sx={{ borderRadius: 2, boxShadow: '0 4px 8px rgba(0,0,0,0.05)', overflow: 'hidden', height: '100%', width: '100%', transition: 'transform 0.4s ease, box-shadow 0.4s ease', '&:hover': { transform: 'translateY(-8px)', boxShadow: '0 15px 30px rgba(233, 118, 43, 0.4)' } }}>
+                        <Box sx={{ p: 2, background: 'linear-gradient(135deg, #41644A 0%, #0D4715 100%)', color: '#fff' }}>
+                          <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                            <Typography variant="h4" fontWeight="bold">{demographicStats[demoStep].value}</Typography>
+                            <Avatar sx={{ backgroundColor: 'rgba(255,255,255,0.2)' }}>{demographicStats[demoStep].icon}</Avatar>
+                          </Box>
+                          <Typography variant="body2" sx={{ mt: 1 }}>{demographicStats[demoStep].label}</Typography>
+                        </Box>
+                        <Box sx={{ p: 2, display: 'flex', alignItems: 'center' }}>
+                          <TrendDisplay change={demographicStats[demoStep].change} />
+                        </Box>
+                      </Card>
+                    </Grid>
+                  </>
+                )}
               </Grid>
 
               {/* Carousel for Announcements and About/Mission/Vision */}
@@ -880,7 +851,6 @@ const BarangayDashboard = () => {
                     justifyContent: 'space-between',
                     alignItems: 'center',
                     flexShrink: 0,
-                    // 1. Added Gradient Background
                     background:
                       'linear-gradient(135deg, #41644A 0%, #0D4715 100%)',
                   }}
@@ -1181,7 +1151,7 @@ const BarangayDashboard = () => {
                             </Box>
                           </Grid>
 
-                          {/* --- MODIFIED SECTION: BARANGAY OFFICIALS HORIZONTAL --- */}
+                         {/* --- MODIFIED SECTION: BARANGAY OFFICIALS HORIZONTAL --- */}
                           <Grid item xs={12} md={6}>
                             <Box
                               sx={{
@@ -1232,9 +1202,10 @@ const BarangayDashboard = () => {
                                   },
                                 }}
                               >
-                                {about.officials.map((official, index) => (
+                                {/* FIX: Changed from 'about.officials' to 'officials' state variable */}
+                                {officials.map((official, index) => (
                                   <Box
-                                    key={index}
+                                    key={official.id} // FIX: Use official.id for a more stable key
                                     sx={{
                                       minWidth: '140px', // Ensures items don't shrink
                                       flexShrink: 0,
@@ -1472,6 +1443,7 @@ const BarangayDashboard = () => {
                         <Button
                           fullWidth
                           variant="outlined"
+                          onClick={() => handleQuickAction(action.title)}
                           sx={{
                             p: 1.5,
                             flexDirection: 'column',
@@ -1928,13 +1900,13 @@ const BarangayDashboard = () => {
                         </TableRow>
                       </TableHead>
                       <TableBody>
-                        {upcomingEvents.map((event) => (
+                        {events.map((event) => (
                           <TableRow key={event.id} hover>
-                            <TableCell>{3000 + event.id}</TableCell>
+                            <TableCell>{event.id}</TableCell>
                             <TableCell>{event.title}</TableCell>
-                            <TableCell>{event.date}</TableCell>
+                            <TableCell>{new Date(event.date).toLocaleDateString()}</TableCell>
                             <TableCell>{event.time}</TableCell>
-                            <TableCell>Barangay Hall</TableCell>
+                            <TableCell>{event.location || 'Barangay Hall'}</TableCell>
                             <TableCell>
                               <Chip label={event.type} size="small" />
                             </TableCell>
@@ -1949,11 +1921,11 @@ const BarangayDashboard = () => {
                               <IconButton size="small">
                                 <ViewIcon fontSize="small" />
                               </IconButton>
-                              <IconButton size="small">
+                              <IconButton size="small" onClick={() => handleEditEvent(event)}>
                                 <EditIcon fontSize="small" />
                               </IconButton>
-                              <IconButton size="small">
-                                <EmailIcon fontSize="small" />
+                              <IconButton size="small" onClick={() => handleDeleteEvent(event.id)}>
+                                <DeleteIcon fontSize="small" />
                               </IconButton>
                             </TableCell>
                           </TableRow>
@@ -2016,11 +1988,11 @@ const BarangayDashboard = () => {
                       <TableBody>
                         {announcements.map((announcement) => (
                           <TableRow key={announcement.id} hover>
-                            <TableCell>{4000 + announcement.id}</TableCell>
+                            <TableCell>{announcement.id}</TableCell>
                             <TableCell>{announcement.title}</TableCell>
                             <TableCell>{announcement.content}</TableCell>
-                            <TableCell>{announcement.date}</TableCell>
-                            <TableCell>{announcement.date}</TableCell>
+                            <TableCell>{new Date(announcement.date).toLocaleDateString()}</TableCell>
+                            <TableCell>{new Date(announcement.date).toLocaleDateString()}</TableCell>
                             <TableCell>
                               <Chip
                                 label="Active"
@@ -2032,10 +2004,10 @@ const BarangayDashboard = () => {
                               <IconButton size="small">
                                 <ViewIcon fontSize="small" />
                               </IconButton>
-                              <IconButton size="small">
+                              <IconButton size="small" onClick={() => handleEditAnnouncement(announcement)}>
                                 <EditIcon fontSize="small" />
                               </IconButton>
-                              <IconButton size="small">
+                              <IconButton size="small" onClick={() => handleDeleteAnnouncement(announcement.id)}>
                                 <DeleteIcon fontSize="small" />
                               </IconButton>
                             </TableCell>
@@ -2174,7 +2146,560 @@ const BarangayDashboard = () => {
           </Grid>
         )}
       </Box>
+
+      {/* Event Modal */}
+      <Dialog 
+        open={eventModalOpen} 
+        onClose={() => {
+          setEventModalOpen(false);
+          setEditingEvent(null);
+          setEventForm({
+            title: '',
+            date: new Date(),
+            time: '09:00',
+            type: 'Community',
+            location: 'Barangay Hall'
+          });
+        }} 
+        maxWidth="md" 
+        fullWidth
+        PaperProps={{
+          sx: {
+            borderRadius: 2,
+            backgroundColor: '#FFFFFF',
+            boxShadow: '0 10px 25px rgba(65, 100, 74, 0.2)',
+          }
+        }}
+      >
+        <DialogTitle sx={{ 
+          background: 'linear-gradient(135deg, #41644A 0%, #0D4715 100%)',
+          color: '#FFFFFF',
+          fontWeight: 'bold'
+        }}>
+          {editingEvent ? 'Edit Event' : 'Schedule New Event'}
+        </DialogTitle>
+        <DialogContent sx={{ p: 3 }}>
+          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, mt: 1 }}>
+            <TextField
+              label="Event Title"
+              value={eventForm.title}
+              onChange={(e) => setEventForm({ ...eventForm, title: e.target.value })}
+              fullWidth
+              variant="outlined"
+              sx={{
+                '& .MuiOutlinedInput-root': {
+                  '&.Mui-focused fieldset': {
+                    borderColor: '#41644A',
+                  },
+                },
+                '& .MuiInputLabel-root.Mui-focused': {
+                  color: '#41644A',
+                },
+              }}
+            />
+            <TextField
+              label="Event Date"
+              type="date"
+              value={eventForm.date.toISOString().split('T')[0]}
+              onChange={(e) => setEventForm({ ...eventForm, date: new Date(e.target.value) })}
+              fullWidth
+              variant="outlined"
+              InputLabelProps={{
+                shrink: true,
+              }}
+              sx={{
+                '& .MuiOutlinedInput-root': {
+                  '&.Mui-focused fieldset': {
+                    borderColor: '#41644A',
+                  },
+                },
+                '& .MuiInputLabel-root.Mui-focused': {
+                  color: '#41644A',
+                },
+              }}
+            />
+            <TextField
+              label="Event Time"
+              type="time"
+              value={eventForm.time}
+              onChange={(e) => setEventForm({ ...eventForm, time: e.target.value })}
+              fullWidth
+              variant="outlined"
+              InputLabelProps={{
+                shrink: true,
+              }}
+              sx={{
+                '& .MuiOutlinedInput-root': {
+                  '&.Mui-focused fieldset': {
+                    borderColor: '#41644A',
+                  },
+                },
+                '& .MuiInputLabel-root.Mui-focused': {
+                  color: '#41644A',
+                },
+              }}
+            />
+            <FormControl fullWidth variant="outlined">
+              <InputLabel>Event Type</InputLabel>
+              <Select
+                value={eventForm.type}
+                onChange={(e) => setEventForm({ ...eventForm, type: e.target.value })}
+                label="Event Type"
+                sx={{
+                  '&.Mui-focused .MuiOutlinedInput-notchedOutline': {
+                    borderColor: '#41644A',
+                  },
+                }}
+              >
+                <MenuItem value="Community">Community</MenuItem>
+                <MenuItem value="Meeting">Meeting</MenuItem>
+                <MenuItem value="Health">Health</MenuItem>
+                <MenuItem value="Education">Education</MenuItem>
+              </Select>
+            </FormControl>
+            <TextField
+              label="Location"
+              value={eventForm.location}
+              onChange={(e) => setEventForm({ ...eventForm, location: e.target.value })}
+              fullWidth
+              variant="outlined"
+              sx={{
+                '& .MuiOutlinedInput-root': {
+                  '&.Mui-focused fieldset': {
+                    borderColor: '#41644A',
+                  },
+                },
+                '& .MuiInputLabel-root.Mui-focused': {
+                  color: '#41644A',
+                },
+              }}
+            />
+          </Box>
+          
+          {/* List of existing events */}
+          <Box sx={{ mt: 3 }}>
+            <Typography variant="h6" sx={{ mb: 2, color: '#0D4715', fontWeight: 'bold' }}>Existing Events</Typography>
+            <Box sx={{ maxHeight: 200, overflow: 'auto' }}>
+              {events.map((event) => (
+                <Box key={event.id} sx={{ 
+                  display: 'flex', 
+                  justifyContent: 'space-between', 
+                  alignItems: 'center',
+                  p: 1.5,
+                  mb: 1,
+                  borderRadius: 1,
+                  backgroundColor: 'rgba(65, 100, 74, 0.05)',
+                  '&:hover': {
+                    backgroundColor: 'rgba(65, 100, 74, 0.1)',
+                  }
+                }}>
+                  <Box>
+                    <Typography variant="body1" sx={{ fontWeight: 'bold', color: '#0D4715' }}>
+                      {event.title}
+                    </Typography>
+                    <Typography variant="body2" color="#41644A">
+                      {new Date(event.date).toLocaleDateString()} - {event.time} ({event.type})
+                    </Typography>
+                  </Box>
+                  <Box>
+                    <IconButton size="small" onClick={() => handleEditEvent(event)}>
+                      <EditIcon fontSize="small" sx={{ color: '#41644A' }} />
+                    </IconButton>
+                    <IconButton size="small" onClick={() => handleDeleteEvent(event.id)}>
+                      <DeleteIcon fontSize="small" sx={{ color: '#E9762B' }} />
+                    </IconButton>
+                  </Box>
+                </Box>
+              ))}
+            </Box>
+          </Box>
+        </DialogContent>
+        <DialogActions sx={{ p: 2, backgroundColor: 'rgba(65, 100, 74, 0.05)' }}>
+          <Button 
+            onClick={() => {
+              setEventModalOpen(false);
+              setEditingEvent(null);
+              setEventForm({
+                title: '',
+                date: new Date(),
+                time: '09:00',
+                type: 'Community',
+                location: 'Barangay Hall'
+              });
+            }} 
+            sx={{ color: '#41644A' }}
+          >
+            Cancel
+          </Button>
+          <Button 
+            onClick={handleEventSubmit} 
+            variant="contained" 
+            sx={{ backgroundColor: '#41644A' }}
+          >
+            {editingEvent ? 'Update' : 'Create'}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* Officials Modal */}
+      <Dialog 
+        open={officialsModalOpen} 
+        onClose={() => {
+          setOfficialsModalOpen(false);
+          setEditingOfficial(null);
+          setOfficialForm({ name: '', position: '' });
+        }} 
+        maxWidth="md" 
+        fullWidth
+        PaperProps={{
+          sx: {
+            borderRadius: 2,
+            backgroundColor: '#FFFFFF',
+            boxShadow: '0 10px 25px rgba(65, 100, 74, 0.2)',
+          }
+        }}
+      >
+        <DialogTitle sx={{ 
+          background: 'linear-gradient(135deg, #41644A 0%, #0D4715 100%)',
+          color: '#FFFFFF',
+          fontWeight: 'bold'
+        }}>
+          {editingOfficial ? 'Edit Official' : 'Add New Official'}
+        </DialogTitle>
+        <DialogContent sx={{ p: 3 }}>
+          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, mt: 1 }}>
+            <TextField
+              label="Name"
+              value={officialForm.name}
+              onChange={(e) => setOfficialForm({ ...officialForm, name: e.target.value })}
+              fullWidth
+              variant="outlined"
+              sx={{
+                '& .MuiOutlinedInput-root': {
+                  '&.Mui-focused fieldset': {
+                    borderColor: '#41644A',
+                  },
+                },
+                '& .MuiInputLabel-root.Mui-focused': {
+                  color: '#41644A',
+                },
+              }}
+            />
+            <TextField
+              label="Position"
+              value={officialForm.position}
+              onChange={(e) => setOfficialForm({ ...officialForm, position: e.target.value })}
+              fullWidth
+              variant="outlined"
+              sx={{
+                '& .MuiOutlinedInput-root': {
+                  '&.Mui-focused fieldset': {
+                    borderColor: '#41644A',
+                  },
+                },
+                '& .MuiInputLabel-root.Mui-focused': {
+                  color: '#41644A',
+                },
+              }}
+            />
+          </Box>
+          
+          {/* List of existing officials */}
+          <Box sx={{ mt: 3 }}>
+            <Typography variant="h6" sx={{ mb: 2, color: '#0D4715', fontWeight: 'bold' }}>Barangay Officials</Typography>
+            <Box sx={{ display: 'flex', flexDirection: 'row', overflowX: 'auto', gap: 2, pb: 1 }}>
+              {officials.map((official) => (
+                <Box key={official.id} sx={{ 
+                  minWidth: '140px', 
+                  flexShrink: 0, 
+                  display: 'flex', 
+                  flexDirection: 'column', 
+                  alignItems: 'center', 
+                  textAlign: 'center', 
+                  p: 1.5, 
+                  borderRadius: 2, 
+                  backgroundColor: 'rgba(255,255,255, 0.4)', 
+                  border: '1px solid rgba(233, 118, 43, 0.2)',
+                  '&:hover': {
+                    backgroundColor: 'rgba(233, 118, 43, 0.1)',
+                  }
+                }}>
+                  <Avatar sx={{ width: 50, height: 50, mb: 1, bgcolor: '#E9762B', color: 'white' }}>
+                    {official.name.charAt(0)}
+                  </Avatar>
+                  <Typography variant="body2" sx={{ fontWeight: 'bold', color: '#0D4715', fontSize: '0.85rem', mb: 0.25 }}>
+                    {official.name}
+                  </Typography>
+                  <Typography variant="caption" sx={{ color: '#41644A', fontSize: '0.75rem', fontWeight: 500 }}>
+                    {official.position}
+                  </Typography>
+                  <Box sx={{ display: 'flex', mt: 1 }}>
+                    <IconButton size="small" onClick={() => handleEditOfficial(official)}>
+                      <EditIcon fontSize="small" sx={{ color: '#41644A' }} />
+                    </IconButton>
+                    <IconButton size="small" onClick={() => handleDeleteOfficial(official.id)}>
+                      <DeleteIcon fontSize="small" sx={{ color: '#E9762B' }} />
+                    </IconButton>
+                  </Box>
+                </Box>
+              ))}
+            </Box>
+          </Box>
+        </DialogContent>
+        <DialogActions sx={{ p: 2, backgroundColor: 'rgba(65, 100, 74, 0.05)' }}>
+          <Button 
+            onClick={() => {
+              setOfficialsModalOpen(false);
+              setEditingOfficial(null);
+              setOfficialForm({ name: '', position: '' });
+            }} 
+            sx={{ color: '#41644A' }}
+          >
+            Cancel
+          </Button>
+          <Button 
+            onClick={handleOfficialSubmit} 
+            variant="contained" 
+            sx={{ backgroundColor: '#41644A' }}
+          >
+            {editingOfficial ? 'Update' : 'Add'}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* Announcement Modal */}
+      <Dialog 
+        open={announcementModalOpen} 
+        onClose={() => {
+          setAnnouncementModalOpen(false);
+          setEditingAnnouncement(null);
+          setAnnouncementForm({
+            title: '',
+            content: '',
+            type: 'Notice',
+            date: new Date()
+          });
+        }} 
+        maxWidth="md" 
+        fullWidth
+        PaperProps={{
+          sx: {
+            borderRadius: 2,
+            backgroundColor: '#FFFFFF',
+            boxShadow: '0 10px 25px rgba(233, 118, 43, 0.2)',
+          }
+        }}
+      >
+        <DialogTitle sx={{ 
+          background: 'linear-gradient(135deg, #E9762B 0%, #d4681f 100%)',
+          color: '#FFFFFF',
+          fontWeight: 'bold'
+        }}>
+          {editingAnnouncement ? 'Edit Announcement' : 'Create New Announcement'}
+        </DialogTitle>
+        <DialogContent sx={{ p: 3 }}>
+          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, mt: 1 }}>
+            <TextField
+              label="Title"
+              value={announcementForm.title}
+              onChange={(e) => setAnnouncementForm({ ...announcementForm, title: e.target.value })}
+              fullWidth
+              variant="outlined"
+              sx={{
+                '& .MuiOutlinedInput-root': {
+                  '&.Mui-focused fieldset': {
+                    borderColor: '#E9762B',
+                  },
+                },
+                '& .MuiInputLabel-root.Mui-focused': {
+                  color: '#E9762B',
+                },
+              }}
+            />
+            <TextField
+              label="Content"
+              value={announcementForm.content}
+              onChange={(e) => setAnnouncementForm({ ...announcementForm, content: e.target.value })}
+              fullWidth
+              multiline
+              rows={4}
+              variant="outlined"
+              sx={{
+                '& .MuiOutlinedInput-root': {
+                  '&.Mui-focused fieldset': {
+                    borderColor: '#E9762B',
+                  },
+                },
+                '& .MuiInputLabel-root.Mui-focused': {
+                  color: '#E9762B',
+                },
+              }}
+            />
+            <FormControl fullWidth variant="outlined">
+              <InputLabel>Type</InputLabel>
+              <Select
+                value={announcementForm.type}
+                onChange={(e) => setAnnouncementForm({ ...announcementForm, type: e.target.value })}
+                label="Type"
+                sx={{
+                  '&.Mui-focused .MuiOutlinedInput-notchedOutline': {
+                    borderColor: '#E9762B',
+                  },
+                }}
+              >
+                <MenuItem value="Notice">Notice</MenuItem>
+                <MenuItem value="Event">Event</MenuItem>
+                <MenuItem value="Health">Health</MenuItem>
+                <MenuItem value="Meeting">Meeting</MenuItem>
+              </Select>
+            </FormControl>
+            <TextField
+              label="Date"
+              type="date"
+              value={announcementForm.date.toISOString().split('T')[0]}
+              onChange={(e) => setAnnouncementForm({ ...announcementForm, date: new Date(e.target.value) })}
+              fullWidth
+              variant="outlined"
+              InputLabelProps={{
+                shrink: true,
+              }}
+              sx={{
+                '& .MuiOutlinedInput-root': {
+                  '&.Mui-focused fieldset': {
+                    borderColor: '#E9762B',
+                  },
+                },
+                '& .MuiInputLabel-root.Mui-focused': {
+                  color: '#E9762B',
+                },
+              }}
+            />
+          </Box>
+          
+          {/* List of existing announcements */}
+          <Box sx={{ mt: 3 }}>
+            <Typography variant="h6" sx={{ mb: 2, color: '#0D4715', fontWeight: 'bold' }}>Existing Announcements</Typography>
+            <Box sx={{ maxHeight: 200, overflow: 'auto' }}>
+              {announcements.map((announcement) => (
+                <Box key={announcement.id} sx={{ 
+                  display: 'flex', 
+                  justifyContent: 'space-between', 
+                  alignItems: 'center',
+                  p: 1.5,
+                  mb: 1,
+                  borderRadius: 1,
+                  backgroundColor: 'rgba(233, 118, 43, 0.05)',
+                  '&:hover': {
+                    backgroundColor: 'rgba(233, 118, 43, 0.1)',
+                  }
+                }}>
+                  <Box>
+                    <Typography variant="body1" sx={{ fontWeight: 'bold', color: '#0D4715' }}>
+                      {announcement.title}
+                    </Typography>
+                    <Typography variant="body2" color="#41644A">
+                      {announcement.type} - {new Date(announcement.date).toLocaleDateString()}
+                    </Typography>
+                  </Box>
+                  <Box>
+                    <IconButton size="small" onClick={() => handleEditAnnouncement(announcement)}>
+                      <EditIcon fontSize="small" sx={{ color: '#41644A' }} />
+                    </IconButton>
+                    <IconButton size="small" onClick={() => handleDeleteAnnouncement(announcement.id)}>
+                      <DeleteIcon fontSize="small" sx={{ color: '#E9762B' }} />
+                    </IconButton>
+                  </Box>
+                </Box>
+              ))}
+            </Box>
+          </Box>
+        </DialogContent>
+        <DialogActions sx={{ p: 2, backgroundColor: 'rgba(233, 118, 43, 0.05)' }}>
+          <Button 
+            onClick={() => {
+              setAnnouncementModalOpen(false);
+              setEditingAnnouncement(null);
+              setAnnouncementForm({
+                title: '',
+                content: '',
+                type: 'Notice',
+                date: new Date()
+              });
+            }} 
+            sx={{ color: '#E9762B' }}
+          >
+            Cancel
+          </Button>
+          <Button 
+            onClick={handleAnnouncementSubmit} 
+            variant="contained" 
+            sx={{ backgroundColor: '#E9762B' }}
+          >
+            {editingAnnouncement ? 'Update' : 'Create'}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+       {/* Event Details Modal */}
+      <Dialog 
+        open={eventDetailsModalOpen} 
+        onClose={() => setEventDetailsModalOpen(false)}
+        maxWidth="sm"
+        fullWidth
+        PaperProps={{
+          sx: {
+            borderRadius: 2,
+            backgroundColor: '#FFFFFF',
+            boxShadow: '0 10px 25px rgba(65, 100, 74, 0.2)',
+          }
+        }}
+      >
+        <DialogTitle sx={{ 
+          background: 'linear-gradient(135deg, #41644A 0%, #0D4715 100%)',
+          color: '#FFFFFF',
+          fontWeight: 'bold'
+        }}>
+          Events for this Day
+        </DialogTitle>
+        <DialogContent sx={{ p: 3 }}>
+          {selectedDayEvents.length > 0 ? (
+            <List>
+              {selectedDayEvents.map((event, index) => (
+                <ListItem key={index} sx={{ p: 0, mb: 1 }}>
+                  <ListItemIcon>
+                    <Avatar sx={{ backgroundColor: '#E9762B', width: 32, height: 32 }}>
+                      <EventIcon sx={{ fontSize: 18 }} />
+                    </Avatar>
+                  </ListItemIcon>
+                  <ListItemText
+                    primary={event.title}
+                    secondary={`${event.time} - ${event.type}`}
+                    primaryTypographyProps={{
+                      variant: 'body1',
+                      fontWeight: 'bold',
+                      color: '#0D4715'
+                    }}
+                    secondaryTypographyProps={{
+                      variant: 'body2',
+                      color: '#41644A'
+                    }}
+                  />
+                </ListItem>
+              ))}
+            </List>
+          ) : (
+            <Typography sx={{ textAlign: 'center', color: '#757575' }}>No events scheduled for this day.</Typography>
+          )}
+        </DialogContent>
+        <DialogActions sx={{ p: 2, backgroundColor: 'rgba(65, 100, 74, 0.05)' }}>
+          <Button onClick={() => setEventDetailsModalOpen(false)} sx={{ color: '#41644A' }}>
+            Close
+          </Button>
+        </DialogActions>
+      </Dialog>
     </Box>
+
+    
   );
 };
 

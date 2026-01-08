@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import {
   Container,
@@ -94,6 +95,21 @@ export default function Residents() {
   useEffect(() => {
     loadRecords();
   }, []);
+
+// In your Residents component
+
+const Residents = () => {
+  const location = useLocation();
+  const [openModal, setOpenModal] = useState(false);
+  
+  useEffect(() => {
+    if (location.state && location.state.openModal) {
+      setOpenModal(true);
+    }
+  }, [location]);
+  
+  // ... rest of your component
+};
 
   async function loadRecords() {
     try {

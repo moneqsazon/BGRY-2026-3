@@ -34,7 +34,11 @@ const oathJobRoutes = require('./routes/oath-job.routes');
 const soloParentRoutes = require('./routes/solo-parent.routes');
 const verificationRoutes = require('./routes/verification.routes');
 const signatureRoutes = require('./routes/signature.routes');
-
+const homeRoutes = require('./routes/home.routes');
+const eventsRoutes = require('./routes/events.routes');
+const officialsRoutes = require('./routes/officials.routes');
+const announcementsRoutes = require('./routes/announcements.routes');
+const { router: activityRoutes, logActivity } = require('./routes/activity.routes');
 
 /**
  * ROOT
@@ -71,7 +75,13 @@ app.use('/request-records', requestRecordsRoutes);
 app.use('/oath-job', oathJobRoutes);
 app.use('/solo-parent-records', soloParentRoutes);
 app.use('/api/signature', signatureRoutes);
+app.use('/home', homeRoutes);
+app.use('/events', eventsRoutes);
+app.use('/officials', officialsRoutes);
+app.use('/announcements', announcementsRoutes);
+app.use('/activity', activityRoutes);
 
+app.locals.logActivity = logActivity;
 
 
 // Start server

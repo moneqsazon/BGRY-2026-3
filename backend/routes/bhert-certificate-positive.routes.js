@@ -122,6 +122,7 @@ router.get('/:id', async (req, res) => {
   }
 });
 
+
 // CREATE new BHERT certificate (positive)
 router.post('/', async (req, res) => {
   const connection = await pool.getConnection();
@@ -176,7 +177,7 @@ router.post('/', async (req, res) => {
     
     if (hasUseSignature) {
       query += ', use_signature';
-      values.push(use_signature || 0);
+      values.push(use_signature ? 1 : 0);
     }
     
     if (hasSecretarySignatureId) {
@@ -189,8 +190,9 @@ router.post('/', async (req, res) => {
       values.push(captain_signature_id || null);
     }
     
-    query += ') VALUES (?, ?, ?, ?, ?, ?, ?';
+    query += ') VALUES (?, ?, ?, ?, ?, ?';
     
+    // Add the correct number of placeholders
     if (hasUseSignature) {
       query += ', ?';
     }
@@ -295,12 +297,12 @@ router.put('/:id', async (req, res) => {
       address,
       request_reason,
       date_issued,
-      newTransactionNumber,
+      newTransactionNumber
     ];
     
     if (hasUseSignature) {
       query += ', use_signature';
-      values.push(use_signature || 0);
+      values.push(use_signature ? 1 : 0);
     }
     
     if (hasSecretarySignatureId) {
@@ -313,8 +315,9 @@ router.put('/:id', async (req, res) => {
       values.push(captain_signature_id || null);
     }
     
-    query += ') VALUES (?, ?, ?, ?, ?, ?, ?';
+    query += ') VALUES (?, ?, ?, ?, ?, ?';
     
+    // Add the correct number of placeholders
     if (hasUseSignature) {
       query += ', ?';
     }

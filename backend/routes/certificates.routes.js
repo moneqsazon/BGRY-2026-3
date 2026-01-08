@@ -59,6 +59,10 @@ router.post('/', async (req, res) => {
       'INSERT INTO certificates (resident_id, full_name, certificate_type, reason, validity_period, date_issued) VALUES (?, ?, ?, ?, ?, ?)',
       [resident_id, full_name, certificate_type, reason, validity_period, date_issued]
     );
+
+    // NEW: Log the activity
+    const logMessage = `${certificate_type} issued for ${full_name}`;
+    req.app.locals.logActivity('Certificate issued', logMessage, 'Assignment', '#E9762B');
     
     res.status(201).json({ certificate_id: result.insertId });
   } catch (error) {
@@ -83,11 +87,50 @@ router.put('/:id', async (req, res) => {
       'UPDATE certificates SET resident_id = ?, full_name = ?, certificate_type = ?, reason = ?, validity_period = ?, date_issued = ? WHERE certificate_id = ?',
       [resident_id, full_name, certificate_type, reason, validity_period, date_issued, req.params.id]
     );
+
+    // NEW: Log the activity
+    const logMessage = `${certificate_type} updated for ${full_name}`;
+    req.app.locals.logActivity('Certificate updated', logMessage, 'Edit', '#E9762B');
     
     res.json({ success: true });
   } catch (error) {
     console.error(error);
     res.status(500).json({ error: 'Failed to update certificate' });
+  }
+});
+
+// NEW: DELETE certificate
+router.delete('/:id', async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    // Get the certificate details before deleting for the log message
+    const [certificateData] = await pool.query(
+      'SELECT full_name, certificate_type FROM certificates WHERE certificate_id = ?',
+      [id]
+    );
+    if (certificateData.length === 0) {
+      return res.status(404).json({ error: 'Certificate not found' });
+    }
+
+    const [result] = await pool.query(
+      'DELETE FROM certificates WHERE certificate_id = ?',
+      [id]
+    );
+
+    if (result.affectedRows === 0) {
+      return res.status(404).json({ error: 'Certificate not found' });
+    }
+
+    // Log the activity
+    const { full_name, certificate_type } = certificateData[0];
+    const logMessage = `${certificate_type} for ${full_name} deleted`;
+    req.app.locals.logActivity('Certificate deleted', logMessage, 'Delete', '#E9762B');
+
+    res.json({ message: 'Certificate deleted successfully' });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: 'Failed to delete certificate' });
   }
 });
 
@@ -106,4 +149,3 @@ router.get('/resident/:residentId', async (req, res) => {
 });
 
 module.exports = router;
-
